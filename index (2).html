@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Método del baloncesto: transporte paso a paso</title>
+<meta name="claude:search" content="Herramienta interactiva que resuelve un problema de transporte con un método inventado inspirado en el baloncesto (aleros, pivots y base). Se editan costos, oferta y demanda y se avanza ronda por ronda viendo promedios, jugadores y la celda elegida. Parecido a una comparación con el método de aproximación de Vogel.">
+<style>
+:root{--bg:#f3f5f7;--card:#fff;--ink:#14202b;--mute:#5d6b78;--line:#d5dce3;--alero:#1f6fd1;--alero-bg:#e3effd;--pivot:#d9640f;--pivot-bg:#fdebdc;--win:#14804a;--win-bg:#dff5e9;--off:#eceff2;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171e;--card:#18222c;--ink:#e8eef3;--mute:#93a1ae;--line:#2c3945;--alero:#6aa8f5;--alero-bg:#17304f;--pivot:#f09a52;--pivot-bg:#4a2c12;--win:#4cc786;--win-bg:#123a28;--off:#1d2831}}
+:root[data-theme="dark"]{--bg:#10171e;--card:#18222c;--ink:#e8eef3;--mute:#93a1ae;--line:#2c3945;--alero:#6aa8f5;--alero-bg:#17304f;--pivot:#f09a52;--pivot-bg:#4a2c12;--win:#4cc786;--win-bg:#123a28;--off:#1d2831}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+h1{font:700 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0 0 6px}
+h2{font-size:1.05rem;margin:0 0 10px}
+p{margin:0 0 10px}
+.lead{color:var(--mute);max-width:62ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-top:16px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 8px;text-align:center;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+th{background:var(--off);font-weight:600}
+td.cell{position:relative;min-width:84px;height:62px}
+td.cell .c{font-size:1.15rem;font-weight:600}
+td.cell .x{display:block;font-size:.78rem;color:var(--win);font-weight:700}
+td.off,th.off{background:var(--off);color:var(--mute)}
+td.cand{outline:3px solid var(--alero);outline-offset:-3px;background:var(--alero-bg)}
+td.cand.p{outline-color:var(--pivot);background:var(--pivot-bg)}
+td.win{outline:4px solid var(--win);outline-offset:-4px;background:var(--win-bg)}
+.tag{display:block;font-size:.68rem;line-height:1.1;margin-top:2px}
+.avg{font-size:.82rem;color:var(--mute)}
+input{width:56px;padding:5px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;text-align:center}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:14px}
+button{font:inherit;padding:9px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;min-height:44px}
+button.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--alero);outline-offset:2px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.88rem;color:var(--mute);margin-top:10px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.ok{background:var(--win-bg);border:1px solid var(--win);padding:10px 12px;border-radius:8px}
+.err{color:var(--pivot);font-weight:600}
+.alero{color:var(--alero);font-weight:600}.pivot{color:var(--pivot);font-weight:600}
+.best{background:var(--win-bg);font-weight:700}
+code{background:var(--off);padding:1px 6px;border-radius:5px}
+.step{font-size:.9rem;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Método del baloncesto</h1>
+<p class="lead">Resuelve un problema de transporte ronda por ronda. En cada ronda hay un alero y un pivot de filas, un alero y un pivot de columnas, y un base que escoge la mejor jugada.</p>
+
+<section class="card">
+<h2>Tu problema</h2>
+<p class="step">Cambia los números si quieres. La oferta total debe ser igual a la demanda total.</p>
+<div class="scroll"><table id="inp"></table></div>
+<div class="bar"><button class="main" id="go">Calcular pasos</button><button id="def">Volver a tu problema</button></div>
+<p id="msg" class="err" style="margin-top:10px"></p>
+</section>
+
+<section class="card" id="play" hidden>
+<h2 id="ttl"></h2>
+<div class="scroll"><table id="mat"></table></div>
+<div class="legend">
+<span><i class="sw" style="background:var(--alero)"></i>Alero (línea de promedio más bajo)</span>
+<span><i class="sw" style="background:var(--pivot)"></i>Pivot (línea de promedio más alto)</span>
+<span><i class="sw" style="background:var(--win)"></i>Celda elegida por el base</span>
+</div>
+<div id="info"></div>
+<div class="bar"><button id="prev">Anterior</button><button class="main" id="next">Siguiente</button><button id="rst">Reiniciar</button></div>
+</section>
+
+<section class="card">
+<h2>Cómo decide el base</h2>
+<p>Cada jugador trae la celda más barata de su línea. El base calcula para cada una la razón <code>costo de la celda ÷ promedio de su línea</code> y se queda con la razón más baja. Así un pivot también puede ganar si tiene una celda muy barata para lo caro que es su línea.</p>
+<p>Es una regla en construcción: en cada ronda elige lo mejor de ese momento y no ve qué le deja a las filas y columnas que quedan.</p>
+</section>
+</main>
+<script>
+var DEF={c:[[15,11,11],[4,3,12],[4,15,7]],s:[20,10,20],d:[35,5,10]};
+var st=null,k=0;
+var $=function(i){return document.getElementById(i)};
+function drawInputs(p){
+var h='<tr><th></th>';
+for(var j=0;j<p.d.length;j++)h+='<th>Destino '+(j+1)+'</th>';
+h+='<th>Oferta</th></tr>';
+for(var i=0;i<p.s.length;i++){
+h+='<tr><th>Origen '+(i+1)+'</th>';
+for(var j=0;j<p.d.length;j++)h+='<td><input type="number" min="1" data-i="'+i+'" data-j="'+j+'" value="'+p.c[i][j]+'" aria-label="Costo O'+(i+1)+' D'+(j+1)+'"></td>';
+h+='<td><input type="number" min="0" data-s="'+i+'" value="'+p.s[i]+'" aria-label="Oferta O'+(i+1)+'"></td></tr>';}
+h+='<tr><th>Demanda</th>';
+for(var j=0;j<p.d.length;j++)h+='<td><input type="number" min="0" data-d="'+j+'" value="'+p.d[j]+'" aria-label="Demanda D'+(j+1)+'"></td>';
+h+='<td></td></tr>';
+$('inp').innerHTML=h;}
+function read(){
+var m=DEF.s.length,n=DEF.d.length,c=[],s=[],d=[];
+for(var i=0;i<m;i++){c.push([]);for(var j=0;j<n;j++)c[i].push(Number(document.querySelector('[data-i="'+i+'"][data-j="'+j+'"]').value));
+s.push(Number(document.querySelector('[data-s="'+i+'"]').value));}
+for(var j=0;j<n;j++)d.push(Number(document.querySelector('[data-d="'+j+'"]').value));
+return {c:c,s:s,d:d};}
+function solve(p){
+var m=p.s.length,n=p.d.length,s=p.s.slice(),d=p.d.slice();
+var rows=[],cols=[],x=[],steps=[],total=0,i,j;
+for(i=0;i<m;i++){rows.push(i);x.push(new Array(n).fill(0));}
+for(j=0;j<n;j++)cols.push(j);
+var q=function(a,b){return Math.min(s[a],d[b])};
+var guard=0;
+while(rows.length&&cols.length&&guard++<60){
+var ra={},ca={};
+rows.forEach(function(a){ra[a]=cols.reduce(function(t,b){return t+p.c[a][b]},0)/cols.length});
+cols.forEach(function(b){ca[b]=rows.reduce(function(t,a){return t+p.c[a][b]},0)/rows.length});
+var byV=function(o,f){return Object.keys(o).map(Number).reduce(function(u,v){return f(o[v],o[u])?v:u})};
+var lines=[
+{role:'Alero de fila',kind:'a',t:'f',k:byV(ra,function(a,b){return a<b})},
+{role:'Pivot de fila',kind:'p',t:'f',k:byV(ra,function(a,b){return a>b})},
+{role:'Alero de columna',kind:'a',t:'c',k:byV(ca,function(a,b){return a<b})},
+{role:'Pivot de columna',kind:'p',t:'c',k:byV(ca,function(a,b){return a>b})}];
+lines.forEach(function(L){
+var cells=L.t==='f'?cols.map(function(b){return [L.k,b]}):rows.map(function(a){return [a,L.k]});
+cells.sort(function(u,v){return p.c[u[0]][u[1]]-p.c[v[0]][v[1]]||q(v[0],v[1])-q(u[0],u[1])});
+L.cell=cells[0];L.cost=p.c[L.cell[0]][L.cell[1]];L.avg=L.t==='f'?ra[L.k]:ca[L.k];
+L.ratio=L.cost/L.avg;L.q=q(L.cell[0],L.cell[1]);});
+var w=0;
+lines.forEach(function(L,idx){var B=lines[w];if(L.ratio<B.ratio-1e-9||(Math.abs(L.ratio-B.ratio)<1e-9&&L.q>B.q))w=idx;});
+var W=lines[w],a=W.cell[0],b=W.cell[1],amt=q(a,b);
+steps.push({rows:rows.slice(),cols:cols.slice(),s:s.slice(),d:d.slice(),ra:ra,ca:ca,lines:lines,w:w,a:a,b:b,amt:amt,cost:amt*p.c[a][b],x:x.map(function(r){return r.slice()})});
+x[a][b]+=amt;total+=amt*p.c[a][b];s[a]-=amt;d[b]-=amt;
+if(s[a]===0&&d[b]===0){if(rows.length>1)rows=rows.filter(function(r){return r!==a});else cols=cols.filter(function(r){return r!==b});}
+else if(s[a]===0)rows=rows.filter(function(r){return r!==a});
+else cols=cols.filter(function(r){return r!==b});}
+return {steps:steps,x:x,total:total,p:p};}
+function f(v){return (Math.round(v*100)/100).toString()}
+function render(){
+var S=st,p=S.p,m=p.s.length,n=p.d.length,fin=k>=S.steps.length;
+var T=fin?null:S.steps[k];
+$('ttl').textContent=fin?'Resultado final':'Ronda '+(k+1)+' de '+S.steps.length;
+var x=fin?S.x:T.x,h='<tr><th></th>';
+for(var j=0;j<n;j++)h+='<th class="'+(fin||T.cols.indexOf(j)>-1?'':'off')+'">Destino '+(j+1)+'<div class="avg">'+(fin||T.cols.indexOf(j)<0?'':'prom '+f(T.ca[j]))+'</div></th>';
+h+='<th>Oferta</th></tr>';
+for(var i=0;i<m;i++){
+var ri=fin||T.rows.indexOf(i)>-1;
+h+='<tr><th class="'+(ri?'':'off')+'">Origen '+(i+1)+'<div class="avg">'+(ri&&!fin?'prom '+f(T.ra[i]):'')+'</div></th>';
+for(var j=0;j<n;j++){
+var on=fin||(ri&&T.cols.indexOf(j)>-1),cls='cell',tag='';
+if(!on)cls+=' off';
+if(!fin&&on){
+T.lines.forEach(function(L,idx){if(L.cell[0]===i&&L.cell[1]===j){cls+=' cand'+(L.kind==='p'?' p':'');tag+='<span class="tag '+(L.kind==='p'?'pivot':'alero')+'">'+L.role+'</span>';}});
+if(T.a===i&&T.b===j)cls+=' win';}
+h+='<td class="'+cls+'"><span class="c">'+p.c[i][j]+'</span>'+(x[i][j]?'<span class="x">'+x[i][j]+' u.</span>':'')+tag+'</td>';}
+h+='<td>'+(fin?p.s[i]:T.s[i])+'</td></tr>';}
+h+='<tr><th>Demanda</th>';
+for(var j=0;j<n;j++)h+='<td>'+(fin?p.d[j]:T.d[j])+'</td>';
+h+='<td></td></tr>';
+$('mat').innerHTML=h;
+var o='';
+if(!fin){
+o+='<h2 style="margin-top:16px">Los 4 jugadores</h2><div class="scroll"><table><tr><th>Jugador</th><th>Su línea</th><th>Celda</th><th>Costo ÷ promedio</th><th>Razón</th><th>Unidades</th></tr>';
+T.lines.forEach(function(L,idx){
+o+='<tr class="'+(idx===T.w?'best':'')+'"><td class="'+(L.kind==='p'?'pivot':'alero')+'">'+L.role+'</td><td>'+(L.t==='f'?'Origen ':'Destino ')+(L.k+1)+'</td><td>O'+(L.cell[0]+1)+'→D'+(L.cell[1]+1)+'</td><td>'+L.cost+' ÷ '+f(L.avg)+'</td><td>'+f(L.ratio)+'</td><td>'+L.q+'</td></tr>';});
+o+='</table></div><p style="margin-top:12px"><b>El base elige O'+(T.a+1)+'→D'+(T.b+1)+'</b> porque tiene la razón más baja. Manda <b>'+T.amt+'</b> unidades a costo '+p.c[T.a][T.b]+' cada una: <b>'+T.cost+'</b>.</p>';
+}else{
+o+='<div class="ok" style="margin-top:14px"><b>Costo total: '+S.total+'</b>';
+if(JSON.stringify(p)===JSON.stringify(DEF))o+='<br>En tu problema, el costo mínimo posible es 360 y Vogel da 375. Este método da '+S.total+'.';
+o+='</div><p class="step" style="margin-top:10px">Las unidades enviadas aparecen en verde dentro de cada celda.</p>';}
+$('info').innerHTML=o;
+$('prev').disabled=k===0;$('next').disabled=fin;}
+function run(){
+var p=read(),ts=p.s.reduce(function(a,b){return a+b},0),td=p.d.reduce(function(a,b){return a+b},0);
+var bad=[].concat.apply([],p.c).some(function(v){return !(v>=1)})||p.s.concat(p.d).some(function(v){return !(v>=0)});
+if(bad){$('msg').textContent='Los costos deben ser 1 o más, y la oferta y la demanda no pueden ser negativas.';return;}
+if(ts!==td){$('msg').textContent='La oferta total ('+ts+') es distinta de la demanda total ('+td+'). Iguala los dos totales para continuar.';return;}
+$('msg').textContent='';st=solve(p);k=0;$('play').hidden=false;render();}
+$('go').onclick=run;
+$('def').onclick=function(){drawInputs(DEF);run();};
+$('next').onclick=function(){k++;render()};
+$('prev').onclick=function(){k--;render()};
+$('rst').onclick=function(){k=0;render()};
+drawInputs(DEF);run();
+</script>
+</body>
+</html>
